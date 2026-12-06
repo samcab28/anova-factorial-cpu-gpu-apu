@@ -1,0 +1,20 @@
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Pruebas de supuestos antes y después de la transformación}
+\label{tab:supuestos}
+\begin{tabular}{llrll}
+\toprule
+Modelo & Prueba & Estadístico & $p$ & ¿Cumple? \\
+\midrule
+Sin transformar & Shapiro-Wilk (residuos) & 0.235 & $<10^{-16}$ & No \\
+Sin transformar & Levene-mediana (360 celdas) & 1.298 & $6.3\times10^{-4}$ & No \\
+Sin transformar & Fligner-Killeen (360 celdas) & 592.450 & $1.0\times10^{-13}$ & No \\
+Sin transformar & Levene-mediana (solo arquitectura) & 43.179 & $<10^{-16}$ & No \\
+$\lambda = 0.58$ & Shapiro-Wilk (residuos) & 0.933 & $<10^{-16}$ & No \\
+$\lambda = 0.58$ & Levene-mediana (360 celdas) & 2.040 & $<10^{-16}$ & No \\
+$\lambda = 0.58$ & Fligner-Killeen (360 celdas) & 493.039 & $3.2\times10^{-6}$ & No \\
+$\lambda = 0.58$ & Levene-mediana (solo arquitectura) & 61.496 & $<10^{-16}$ & No \\
+\bottomrule
+\end{tabular}
+\end{table*}

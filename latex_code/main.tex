@@ -1,0 +1,1075 @@
+%=============================================================================
+% ANOVA y Diseno Factorial 2^k: tiempo de sintetizado en CPU, GPU y APU
+% Formato: IEEE Transactions
+% Figuras esperadas en la carpeta  img/
+%=============================================================================
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish,es-noquoting]{babel}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{listings}
+\usepackage{xcolor}
+\usepackage{url}
+
+\graphicspath{{img/}}
+
+% Nomenclatura IEEE para figuras y tablas (babel-spanish usa "Cuadro"/"Figura")
+\addto\captionsspanish{%
+  \renewcommand{\tablename}{Tabla}%
+  \renewcommand{\figurename}{Fig.}%
+}
+
+
+% --- Estilo para el codigo R -------------------------------------------------
+\definecolor{comentario}{rgb}{0.35,0.45,0.35}
+\definecolor{cadena}{rgb}{0.55,0.10,0.10}
+\lstdefinestyle{Restilo}{
+  language=R,
+  basicstyle=\ttfamily\scriptsize,
+  commentstyle=\color{comentario}\itshape,
+  stringstyle=\color{cadena},
+  keywordstyle=\bfseries,
+  numbers=left, numberstyle=\tiny, numbersep=5pt,
+  breaklines=true, breakatwhitespace=false,
+  showstringspaces=false, frame=single, framesep=3pt,
+  columns=fullflexible, extendedchars=true, inputencoding=utf8,
+  literate={á}{{\'a}}1 {é}{{\'e}}1 {í}{{\'i}}1 {ó}{{\'o}}1 {ú}{{\'u}}1
+           {Á}{{\'A}}1 {É}{{\'E}}1 {Í}{{\'I}}1 {Ó}{{\'O}}1 {Ú}{{\'U}}1
+           {ñ}{{\~n}}1 {Ñ}{{\~N}}1 {¿}{{?`}}1 {¡}{{!`}}1 {°}{{$^\circ$}}1
+}
+\lstset{style=Restilo}
+
+% ============================================================
+% DATOS DE PORTADA
+% ============================================================
+\newcommand{\NombreUniversidad}{Instituto Tecnol\'ogico de Costa Rica}
+\newcommand{\NombreEstudiante}{Samir Cabrera Tabash}
+
+\begin{document}
+
+
+\title{ANOVA y Dise\~no Factorial $2^k$\\
+\large Evaluaci\'on del tiempo de sintetizado en arquitecturas CPU, GPU y APU}
+
+\author{\NombreEstudiante\\
+  {\small \NombreUniversidad}}
+
+\markboth{ANOVA y Dise\~no Factorial $2^k$}{}
+\maketitle
+
+\begin{abstract}
+Se analiza el tiempo de sintetizado de im\'agenes de un algoritmo h\'ibrido
+CPU+GPU integrada que solo se ejecuta sobre APU, comparado contra
+implementaciones en CPU y en GPU discreta. Se dispone de 1800 mediciones
+provenientes de un dise\~no factorial completo y balanceado
+$3\times5\times2^3\times3$ con cinco repeticiones por celda. El an\'alisis se
+realiz\'o \'integramente en \textsf{R}. Se construy\'o la tabla ANOVA del modelo
+factorial completo, se verificaron los supuestos de normalidad y
+homocedasticidad, se seleccion\'o una transformaci\'on de potencia mediante
+Box-Cox y se compararon las arquitecturas mediante \emph{pairwise t-tests} de
+Welch con correcci\'on de Holm. Los resultados muestran que la APU es superior a
+la CPU en 116 de 120 escenarios (\emph{speedup} medio geom\'etrico de
+$2{,}43\times$), pero solo en 81 de 120 frente a la GPU, siendo
+significativamente inferior en 36 escenarios, todos ellos de baja complejidad
+geom\'etrica. La afirmaci\'on de superioridad general de la propuesta no se
+sostiene con la evidencia disponible.
+\end{abstract}
+
+\begin{IEEEkeywords}
+ANOVA, dise\~no factorial $2^k$, Box-Cox, pairwise t-tests, \emph{ray tracing},
+APU.
+\end{IEEEkeywords}
+
+%=============================================================================
+\section{Introducci\'on}
+%=============================================================================
+El experimento eval\'ua un algoritmo de sintetizado h\'ibrido
+(CPU + GPU integrada) ejecutable \'unicamente sobre APU, frente a
+implementaciones en CPU y en GPU discreta de rango de precio similar. La
+variable de respuesta es el tiempo de pared (l\'inea \texttt{real} del registro),
+medido en segundos.
+
+Los factores controlados son: arquitectura (APU, CPU, GPU), cantidad de objetos
+en la escena (1000, 4000, 16\,000, 65\,000, 260\,000), tres efectos visuales
+binarios codificados como \emph{anti-aliasing} (AA), transparencias
+(\emph{Transp}) y reflexiones (\emph{Reflex}), y resoluci\'on de salida
+($1280\times720$, $1440\times900$, $1920\times1080$). Los tres efectos visuales
+constituyen un subdise\~no factorial $2^3$ embebido dentro del dise\~no
+factorial mixto global.
+
+El objetivo es determinar si la propuesta mantiene ventajas de desempe\~no en
+escenarios diversos y no solo en casos favorables.
+
+%=============================================================================
+\section{Preprocesamiento y estructura del dise\~no}
+%=============================================================================
+\subsection{Lectura y parseo}
+Los datos crudos se entregan como bloques de cinco l\'ineas por medici\'on. El
+procedimiento implementado lee el archivo, descarta l\'ineas vac\'ias, valida que
+el total sea m\'ultiplo de cinco y reorganiza el contenido en una matriz de
+bloques. Cada l\'inea se valida contra una expresi\'on regular antes de extraer
+informaci\'on, de modo que un desalineamiento produzca un error expl\'icito y no
+datos silenciosamente incorrectos.
+
+Se detectaron dos aspectos relevantes del formato:
+
+\begin{itemize}
+\item \textbf{Separador decimal inconsistente.} Los 600 registros de la APU usan
+coma decimal (\texttt{real 6,53}), mientras que los 1200 de CPU y GPU usan punto.
+Sin normalizaci\'on previa, \texttt{as.numeric()} devuelve \texttt{NA} en todos
+los tiempos de la APU sin emitir error.
+\item \textbf{Identificador inicial.} El n\'umero que precede al car\'acter
+\texttt{\_} toma 1739 valores distintos en 1800 registros, con rango $[11,
+32752]$. No es un factor del dise\~no ni un identificador \'unico de corrida, por
+lo que se excluye del modelo.
+\end{itemize}
+
+\subsection{Codificaci\'on de factores}
+Todos los factores se convirtieron expl\'icitamente con \texttt{as.factor()},
+fijando el orden de niveles de forma manual. Esto es indispensable: si
+\texttt{objetos} se mantiene como variable num\'erica, \texttt{aov()} lo trata
+como covariable lineal con un \'unico grado de libertad e impone una relaci\'on
+lineal inexistente, en lugar de estimar los cuatro grados de libertad que
+corresponden a sus cinco niveles. Adem\'as, el orden alfab\'etico por defecto
+ordenar\'ia los niveles como 1000, 16\,000, 260\,000, 4000, 65\,000.
+
+El c\'odigo de efectos se descompuso en tres factores binarios independientes
+(AA, \emph{Transp}, \emph{Reflex}), lo que permite estimar por separado los
+efectos principales e interacciones del subdise\~no $2^3$. Se mantuvo adem\'as la
+variable agregada \texttt{efectos} de ocho niveles, empleada \'unicamente para
+gr\'aficos y tablas; ambas no pueden coexistir en el mismo modelo por ser
+redundantes.
+
+\subsection{Estructura del dise\~no}
+La Tabla~\ref{tab:diseno} resume la estructura verificada. El dise\~no resulta
+factorial completo y perfectamente balanceado: las 360 celdas experimentales
+est\'an presentes y todas contienen exactamente cinco repeticiones. El balance
+garantiza que las sumas de cuadrados tipo I, II y III coincidan, por lo que el
+orden de los t\'erminos en el modelo no altera los resultados.
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\caption{Resumen del dise\~no experimental}
+\label{tab:diseno}
+\begin{tabular}{lr}
+\toprule
+Concepto & Valor \\
+\midrule
+Arquitecturas & 3 \\
+Cantidad de objetos & 5 \\
+Efectos ($2^3$) & 8 \\
+Resoluciones & 3 \\
+Escenarios (sin arquitectura) & 120 \\
+Celdas experimentales & 360 \\
+Repeticiones por celda & 5 \\
+Observaciones totales & 1800 \\
+gl del modelo completo & 359 \\
+gl del error (sin at\'ipica) & 1439 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%=============================================================================
+\section{Modelo ANOVA y verificaci\'on de supuestos}
+%=============================================================================
+\subsection{Modelo}
+Se ajust\'o el modelo factorial completo con los seis factores y todas sus
+interacciones, lo que produce $2^6-1=63$ t\'erminos. Con 1439 grados de libertad
+de error (1800 observaciones menos la at\'ipica excluida y 360 celdas) el dise\~no permite estimarlos todos:
+\begin{equation}
+y \sim \text{arq} \times \text{obj} \times \text{AA} \times \text{Transp}
+\times \text{Reflex} \times \text{res}.
+\end{equation}
+
+\subsection{Supuestos del modelo sin transformar}
+El modelo ajustado sobre el tiempo en segundos incumple ambos supuestos
+(Tabla~\ref{tab:supuestos}). Los residuos presentan asimetr\'ia de $19{,}47$ y
+curtosis de exceso de $689{,}2$, frente a valores esperados cercanos a cero bajo
+normalidad. La raz\'on entre la varianza m\'axima y la m\'inima de las 360 celdas
+alcanza $F_{\max}\approx 9{,}6\times10^{5}$. La
+Fig.~\ref{fig:diag_crudo} muestra el patr\'on de embudo caracter\'istico de
+varianza creciente con la media.
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Pruebas de supuestos antes y despu\'es de la transformaci\'on ($\alpha=0{,}05$)}
+\label{tab:supuestos}
+\begin{tabular}{llrll}
+\toprule
+Modelo & Prueba & Estad\'istico & $p$ & ¿Cumple? \\
+\midrule
+Sin transformar & Shapiro-Wilk (residuos) & 0.235 & $<10^{-16}$ & No \\
+Sin transformar & Levene-mediana (360 celdas) & 1.298 & $6.3\times10^{-4}$ & No \\
+Sin transformar & Fligner-Killeen (360 celdas) & 592.450 & $1.0\times10^{-13}$ & No \\
+Sin transformar & Levene-mediana (solo arquitectura) & 43.179 & $<10^{-16}$ & No \\
+$\lambda = 0.58$ & Shapiro-Wilk (residuos) & 0.933 & $<10^{-16}$ & No \\
+$\lambda = 0.58$ & Levene-mediana (360 celdas) & 2.040 & $<10^{-16}$ & No \\
+$\lambda = 0.58$ & Fligner-Killeen (360 celdas) & 493.039 & $3.2\times10^{-6}$ & No \\
+$\lambda = 0.58$ & Levene-mediana (solo arquitectura) & 61.496 & $<10^{-16}$ & No \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{img/fig_diagnostico_crudo.pdf}
+\caption{Diagn\'ostico del modelo sin transformar. El gr\'afico de residuos
+contra ajustados muestra dispersi\'on creciente y el QQ evidencia colas pesadas.}
+\label{fig:diag_crudo}
+\end{figure}
+
+\subsection{Observaci\'on at\'ipica}
+El diagn\'ostico identific\'o una medici\'on con residuo estandarizado de
+$33{,}2$: el registro GPU del escenario \texttt{4000\_100\_1280x720} reporta
+$32{,}38$~s, mientras que sus otras cuatro r\'eplicas se ubican entre $7{,}38$ y
+$7{,}51$~s, es decir, $4{,}36$ veces la mediana de su propia celda. Corresponde
+al primer registro de GPU del archivo, lo que resulta compatible con un efecto
+de arranque en fr\'io (inicializaci\'on del \emph{driver} o cach\'es vac\'ias).
+Esta \'unica observaci\'on concentra pr\'acticamente toda la curtosis del modelo
+y desplaza la estimaci\'on de $\lambda$ de $0{,}58$ a $0{,}835$
+(Tabla~\ref{tab:boxcox}). Se excluy\'o del an\'alisis principal y se conserv\'o
+para un an\'alisis de sensibilidad.
+
+\subsection{Transformaci\'on}
+La b\'usqueda de Box-Cox sobre el modelo completo
+(Tabla~\ref{tab:boxcox}) estima $\hat{\lambda}=0{,}58$ con intervalo de
+confianza al 95\,\% de $[0{,}565;\,0{,}595]$. El valor $\lambda=0$ (logaritmo)
+queda fuera del intervalo. Este resultado es consistente con una estimaci\'on
+independiente: el ajuste $\log(s)$ contra $\log(\bar{y})$ sobre las 360 celdas
+arroja pendiente $\beta=0{,}325$, lo que sugiere $\lambda=1-\beta\approx0{,}68$.
+
+\begin{table}[!t]
+\centering
+\footnotesize
+\caption{Estimaci\'on de $\lambda$ por Box-Cox (IC 95\,\%)}
+\label{tab:boxcox}
+\begin{tabular}{lrrr}
+\toprule
+Datos & $\hat{\lambda}$ & IC inf. & IC sup. \\
+\midrule
+Todos ($n = 1800$) & 0.835 & 0.800 & 0.865 \\
+Sin at\'ipico ($n = 1799$) & 0.580 & 0.565 & 0.595 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Se evaluaron adem\'as las transformaciones $\lambda\in\{0;\,0{,}25;\,0{,}5;\,
+0{,}58;\,0{,}835;\,1\}$ con y sin la observaci\'on at\'ipica. \emph{Ninguna de
+las doce combinaciones cumple formalmente los tres contrastes de supuestos.} No
+obstante, la transformaci\'on seleccionada,
+\begin{equation}
+y' = \frac{y^{0{,}58}-1}{0{,}58},
+\end{equation}
+mejora de forma sustancial la distribuci\'on de los residuos: el estad\'istico de
+Shapiro-Wilk pasa de $0{,}235$ a $0{,}933$, la asimetr\'ia de $19{,}47$ a
+$0{,}13$, la curtosis de exceso de $689{,}2$ a $3{,}9$ y $F_{\max}$ se reduce de
+$9{,}6\times10^{5}$ a $2{,}5\times10^{3}$, es decir, en m\'as de dos \'ordenes de
+magnitud (Fig.~\ref{fig:diag_trans}).
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{img/fig_diagnostico_transformado.pdf}
+\caption{Diagn\'ostico del modelo transformado ($\lambda=0{,}58$). Los residuos
+son aproximadamente sim\'etricos y la dispersi\'on es estable a lo largo del
+rango ajustado.}
+\label{fig:diag_trans}
+\end{figure}
+
+El incumplimiento residual se explica por dos causas. Primero, la varianza no
+depende \'unicamente de la media: ante medias comparables, la APU presenta un
+coeficiente de variaci\'on cerca de cinco veces mayor que la CPU
+($1{,}09$\,\% contra $0{,}21$\,\%), diferencia que ninguna transformaci\'on de
+potencia puede corregir. Segundo, con $n=1799$ la prueba de Shapiro-Wilk detecta
+desviaciones de magnitud irrelevante. Dado que el dise\~no es balanceado, el
+tama\~no muestral es grande y el an\'alisis de sensibilidad reproduce las 63
+decisiones de significancia con y sin la observaci\'on at\'ipica, las inferencias
+se consideran robustas. Como medida adicional, todas las comparaciones por pares
+se realizaron con la prueba $t$ de Welch, que no asume varianzas iguales.
+
+\subsection{Resultados del ANOVA}
+La Tabla~\ref{tab:anova_principal} presenta los t\'erminos con
+$\eta^2\geq0{,}005$ del modelo transformado. Los 63 t\'erminos resultan
+significativos con $p<10^{-16}$, incluida la interacci\'on de sexto orden. Este
+hecho no constituye un hallazgo sino una consecuencia del dise\~no: las cinco
+r\'eplicas de cada celda son casi id\'enticas, por lo que el cuadrado medio del
+error es min\'usculo y cualquier diferencia produce estad\'isticos $F$ del orden
+de $10^{6}$. Por esta raz\'on la interpretaci\'on se apoya en el tama\~no de
+efecto $\eta^2$ y no en los valores $p$.
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{ANOVA del modelo transformado ($\lambda = 0{,}58$): t\'erminos con $\eta^2 \geq 0{,}005$}
+\label{tab:anova_principal}
+\begin{tabular}{lrrrlr}
+\toprule
+T\'ermino & gl & SC & $F$ & $p$ & $\eta^2$ \\
+\midrule
+objetos & 4 & 171182.0 & 18940183 & $<10^{-16}$ & 0.4157 \\
+AA & 1 & 70417.7 & 31165054 & $<10^{-16}$ & 0.1710 \\
+objetos $\times$ AA & 4 & 33153.0 & 3668169 & $<10^{-16}$ & 0.0805 \\
+arquitectura $\times$ objetos & 8 & 26482.4 & 1465051 & $<10^{-16}$ & 0.0643 \\
+arquitectura & 2 & 24259.7 & 5368351 & $<10^{-16}$ & 0.0589 \\
+Reflex & 1 & 14012.7 & 6201651 & $<10^{-16}$ & 0.0340 \\
+Transp & 1 & 12630.8 & 5590086 & $<10^{-16}$ & 0.0307 \\
+objetos $\times$ Reflex & 4 & 9932.0 & 1098911 & $<10^{-16}$ & 0.0241 \\
+objetos $\times$ Transp & 4 & 7230.4 & 799993 & $<10^{-16}$ & 0.0176 \\
+arquitectura $\times$ AA & 2 & 7129.7 & 1577721 & $<10^{-16}$ & 0.0173 \\
+arquitectura $\times$ objetos $\times$ AA & 8 & 4643.4 & 256880 & $<10^{-16}$ & 0.0113 \\
+resolucion & 2 & 3746.3 & 829013 & $<10^{-16}$ & 0.0091 \\
+AA $\times$ Reflex & 1 & 2928.0 & 1295866 & $<10^{-16}$ & 0.0071 \\
+AA $\times$ Transp & 1 & 2585.9 & 1144467 & $<10^{-16}$ & 0.0063 \\
+arquitectura $\times$ Reflex & 2 & 2473.5 & 547347 & $<10^{-16}$ & 0.0060 \\
+arquitectura $\times$ objetos $\times$ Reflex & 8 & 2089.0 & 115566 & $<10^{-16}$ & 0.0051 \\
+Residuos & 1439 & 3.3 & -- & -- & 0.0000 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Del modelo se derivan tres conclusiones:
+
+\begin{enumerate}
+\item El factor dominante es la \textbf{cantidad de objetos}
+($\eta^2=0{,}416$), seguido del \textbf{anti-aliasing} ($0{,}171$). La
+arquitectura explica apenas el $5{,}9$\,\% de la variabilidad.
+\item La interacci\'on \textbf{arquitectura $\times$ objetos}
+($\eta^2=0{,}064$) explica m\'as variabilidad que el efecto principal de la
+arquitectura. El desempe\~no relativo de cada plataforma depende del tama\~no de
+la escena.
+\item La resoluci\'on tiene efecto reducido ($\eta^2=0{,}009$) y su
+interacci\'on con la arquitectura es despreciable ($\eta^2\approx0{,}001$).
+\end{enumerate}
+
+\subsection{Identificaci\'on del esquema $2^k$}
+Los tres efectos visuales fueron modelados bajo un esquema $2^3$ completo
+(Tabla~\ref{tab:subdiseno_2k}). Los tres efectos principales, las tres
+interacciones dobles y la interacci\'on triple son significativos. El
+\emph{anti-aliasing} domina ampliamente ($\eta^2=0{,}171$), con un impacto
+superior al de transparencias y reflexiones combinadas ($0{,}065$).
+
+\begin{table}[!t]
+\centering
+\scriptsize
+\caption{Subdise\~no factorial $2^3$ de efectos visuales}
+\label{tab:subdiseno_2k}
+\begin{tabular}{lrrlr}
+\toprule
+T\'ermino & gl & $F$ & $p$ & $\eta^2$ \\
+\midrule
+AA & 1 & 31165054 & $<10^{-16}$ & 0.1710 \\
+Transp & 1 & 5590086 & $<10^{-16}$ & 0.0307 \\
+Reflex & 1 & 6201651 & $<10^{-16}$ & 0.0340 \\
+AA $\times$ Transp & 1 & 1144467 & $<10^{-16}$ & 0.0063 \\
+AA $\times$ Reflex & 1 & 1295866 & $<10^{-16}$ & 0.0071 \\
+Transp $\times$ Reflex & 1 & 803145 & $<10^{-16}$ & 0.0044 \\
+AA $\times$ Transp $\times$ Reflex & 1 & 152595 & $<10^{-16}$ & 0.0008 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Pertinencia de las comparaciones}
+Dado que las interacciones que involucran a la arquitectura son significativas y
+de magnitud relevante, el efecto principal de la arquitectura, promediado sobre
+los dem\'as factores, no representa a ning\'un escenario concreto. Las
+comparaciones estad\'isticamente justificables son aquellas que cambian el nivel
+de arquitectura manteniendo fijo el nivel del resto de factores, por ejemplo
+CPU:$1920\times1080$ contra GPU:$1920\times1080$. Comparaciones cruzadas del tipo
+CPU:$1280\times720$ contra GPU:$1920\times1080$ confunden dos efectos
+simult\'aneamente, no responden a ninguna pregunta del experimento e inflan
+innecesariamente la correcci\'on por comparaciones m\'ultiples.
+
+%=============================================================================
+\section{An\'alisis gr\'afico}
+%=============================================================================
+Las Figs.~\ref{fig:medias_objetos}--\ref{fig:medias_efectos} presentan las medias
+de tiempo con bigotes de intervalo de confianza al 95\,\% por arquitectura y
+nivel de cada factor adicional.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{img/fig_medias_objetos.pdf}
+\caption{Tiempo medio por arquitectura y cantidad de objetos (eje vertical
+logar\'itmico). Las curvas de APU y GPU se cruzan entre 4000 y 16\,000 objetos.}
+\label{fig:medias_objetos}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{img/fig_medias_resolucion.pdf}
+\caption{Tiempo medio por arquitectura y resoluci\'on. Las tres curvas son
+aproximadamente paralelas.}
+\label{fig:medias_resolucion}
+\end{figure}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{img/fig_medias_efectos.pdf}
+\caption{Tiempo medio por arquitectura y combinaci\'on de efectos
+(AA, \emph{Transp}, \emph{Reflex}).}
+\label{fig:medias_efectos}
+\end{figure}
+
+Los patrones preliminares son los siguientes:
+
+\begin{itemize}
+\item \textbf{Objetos}: las curvas de APU y GPU se cruzan. La GPU es m\'as
+r\'apida en escenas de 1000 y 4000 objetos; a partir de 16\,000 la APU la supera
+y la diferencia crece de forma mon\'otona. Es la manifestaci\'on gr\'afica de la
+interacci\'on arquitectura $\times$ objetos.
+\item \textbf{Resoluci\'on}: las tres arquitecturas escalan de forma casi
+paralela, consistente con la interacci\'on despreciable detectada en el ANOVA.
+\item \textbf{Efectos}: la ventaja de la APU crece al activar efectos visuales,
+en particular el \emph{anti-aliasing}.
+\end{itemize}
+
+\textbf{No es posible concluir con evidencia gr\'afica \'unicamente.} Cada punto
+promedia escenarios heterog\'eneos: por ejemplo, el punto ``APU con 1000
+objetos'' agrega las ocho combinaciones de efectos y las tres resoluciones. Los
+bigotes reflejan principalmente esa heterogeneidad entre escenarios y no el error
+de medici\'on, por lo que su traslape no implica ausencia de diferencia: cada
+escenario se compara contra s\'i mismo bajo otra arquitectura. Adem\'as, los
+gr\'aficos marginales ocultan interacciones de orden superior y no controlan el
+error por comparaciones m\'ultiples. Su funci\'on es generar hip\'otesis, que se
+contrastan formalmente en la secci\'on siguiente.
+
+\subsection{Gr\'afico \'unicamente por arquitectura}
+La Fig.~\ref{fig:medias_arq} muestra las medias por arquitectura promediando
+sobre todos los dem\'as factores.
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=0.8\columnwidth]{img/fig_medias_arquitectura.pdf}
+\caption{Tiempo medio por arquitectura promediando sobre los 120 escenarios.}
+\label{fig:medias_arq}
+\end{figure}
+
+\textbf{No ser\'ia metodol\'ogicamente correcto sustentar conclusiones solo con
+este gr\'afico}, por cuatro razones:
+
+\begin{enumerate}
+\item \textbf{Ignora las interacciones.} La interacci\'on arquitectura $\times$
+objetos explica m\'as variabilidad ($\eta^2=0{,}064$) que el efecto principal
+representado en el gr\'afico ($0{,}059$).
+\item \textbf{El promedio est\'a dominado por los escenarios costosos.} Como el
+tiempo crece en \'ordenes de magnitud con la cantidad de objetos, la media
+marginal pondera casi exclusivamente las escenas grandes, que es precisamente
+donde la APU resulta ventajosa. Es un sesgo de agregaci\'on que favorece a la
+propuesta.
+\item \textbf{Oculta los escenarios desfavorables.} El gr\'afico no permite
+observar que la GPU es significativamente m\'as r\'apida en 36 de los 120
+escenarios.
+\item \textbf{El modelo de un solo factor es insuficiente.} La arquitectura por
+s\'i sola deja sin explicar m\'as del $94$\,\% de la variabilidad.
+\end{enumerate}
+
+%=============================================================================
+\section{Comparaciones mediante \emph{pairwise t-tests}}
+%=============================================================================
+Se aplicaron pruebas $t$ de Welch (sin varianza combinada, dado el
+incumplimiento de homocedasticidad) sobre la escala transformada, comparando las
+tres arquitecturas dentro de cada nivel de cada factor. La correcci\'on de Holm
+se aplic\'o sobre la totalidad de comparaciones de cada tabla. Las medias se
+reportan en segundos para facilitar su interpretaci\'on.
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{\emph{Pairwise t-tests} (Welch, Holm) entre arquitecturas por cantidad de objetos}
+\label{tab:pairwise_objetos}
+\begin{tabular}{llrrrll}
+\toprule
+Nivel & Comparaci\'on & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $\bar{t}_b/\bar{t}_a$ & $p_{\text{Holm}}$ & Conclusi\'on \\
+\midrule
+1000 & APU vs CPU & 5.64 & 13.13 & 2.326 & $7.8\times10^{-13}$ & APU m\'as r\'apida \\
+1000 & APU vs GPU & 5.64 & 3.60 & 0.638 & $4.3\times10^{-13}$ & GPU m\'as r\'apida \\
+1000 & CPU vs GPU & 13.13 & 3.60 & 0.274 & $<10^{-16}$ & GPU m\'as r\'apida \\
+4000 & APU vs CPU & 9.38 & 25.14 & 2.680 & $8.5\times10^{-15}$ & APU m\'as r\'apida \\
+4000 & APU vs GPU & 9.38 & 11.43 & 1.219 & 0.454 & Sin diferencia significativa \\
+4000 & CPU vs GPU & 25.14 & 11.43 & 0.455 & $4.7\times10^{-11}$ & GPU m\'as r\'apida \\
+16000 & APU vs CPU & 18.43 & 50.33 & 2.731 & $1.5\times10^{-13}$ & APU m\'as r\'apida \\
+16000 & APU vs GPU & 18.43 & 39.26 & 2.131 & $3.3\times10^{-6}$ & APU m\'as r\'apida \\
+16000 & CPU vs GPU & 50.33 & 39.26 & 0.780 & 0.040 & GPU m\'as r\'apida \\
+65000 & APU vs CPU & 32.88 & 88.87 & 2.703 & $2.7\times10^{-13}$ & APU m\'as r\'apida \\
+65000 & APU vs GPU & 32.88 & 103.53 & 3.149 & $2.6\times10^{-11}$ & APU m\'as r\'apida \\
+65000 & CPU vs GPU & 88.87 & 103.53 & 1.165 & 0.488 & Sin diferencia significativa \\
+260000 & APU vs CPU & 73.86 & 205.12 & 2.777 & $1.2\times10^{-14}$ & APU m\'as r\'apida \\
+260000 & APU vs GPU & 73.86 & 314.10 & 4.253 & $<10^{-16}$ & APU m\'as r\'apida \\
+260000 & CPU vs GPU & 205.12 & 314.10 & 1.531 & 0.010 & CPU m\'as r\'apida \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{table}[!t]
+\centering
+\scriptsize
+\caption{\emph{Pairwise t-tests} (Welch, Holm) entre arquitecturas por resoluci\'on}
+\label{tab:pairwise_resolucion}
+\begin{tabular}{llrrl}
+\toprule
+Nivel & Comparaci\'on & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $p_{\text{Holm}}$ \\
+\midrule
+$1280\times720$ & APU vs CPU & 22.68 & 59.28 & $1.1\times10^{-9}$ \\
+$1280\times720$ & APU vs GPU & 22.68 & 76.77 & $2.0\times10^{-6}$ \\
+$1280\times720$ & CPU vs GPU & 59.28 & 76.77 & 1.000 \\
+$1440\times900$ & APU vs CPU & 27.89 & 76.35 & $1.1\times10^{-10}$ \\
+$1440\times900$ & APU vs GPU & 27.89 & 95.06 & $1.8\times10^{-6}$ \\
+$1440\times900$ & CPU vs GPU & 76.35 & 95.06 & 1.000 \\
+$1920\times1080$ & APU vs CPU & 33.54 & 93.92 & $3.3\times10^{-11}$ \\
+$1920\times1080$ & APU vs GPU & 33.54 & 111.66 & $2.5\times10^{-6}$ \\
+$1920\times1080$ & CPU vs GPU & 93.92 & 111.66 & 1.000 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[!t]
+\centering
+\scriptsize
+\caption{\emph{Pairwise t-tests} (Welch, Holm) por cada efecto visual del subdise\~no $2^3$. La correcci\'on se aplic\'o dentro de cada factor}
+\label{tab:pairwise_efectos2k}
+\begin{tabular}{llrrl}
+\toprule
+Factor (nivel) & Comparaci\'on & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $p_{\text{Holm}}$ \\
+\midrule
+AA $=0$ & APU vs CPU & 11.65 & 25.79 & $1.2\times10^{-16}$ \\
+AA $=0$ & APU vs GPU & 11.65 & 32.02 & $5.0\times10^{-9}$ \\
+AA $=0$ & CPU vs GPU & 25.79 & 32.02 & 1.000 \\
+AA $=1$ & APU vs CPU & 44.42 & 127.25 & $<10^{-16}$ \\
+AA $=1$ & APU vs GPU & 44.42 & 157.24 & $5.2\times10^{-14}$ \\
+AA $=1$ & CPU vs GPU & 127.25 & 157.24 & 1.000 \\
+\midrule
+Transp $=0$ & APU vs CPU & 18.53 & 59.06 & $<10^{-16}$ \\
+Transp $=0$ & APU vs GPU & 18.53 & 58.52 & $1.9\times10^{-9}$ \\
+Transp $=0$ & CPU vs GPU & 59.06 & 58.52 & 0.222 \\
+Transp $=1$ & APU vs CPU & 37.55 & 93.98 & $9.7\times10^{-14}$ \\
+Transp $=1$ & APU vs GPU & 37.55 & 130.41 & $1.5\times10^{-10}$ \\
+Transp $=1$ & CPU vs GPU & 93.98 & 130.41 & 0.341 \\
+\midrule
+Reflex $=0$ & APU vs CPU & 16.55 & 61.84 & $<10^{-16}$ \\
+Reflex $=0$ & APU vs GPU & 16.55 & 53.56 & $2.7\times10^{-10}$ \\
+Reflex $=0$ & CPU vs GPU & 61.84 & 53.56 & 0.019 \\
+Reflex $=1$ & APU vs CPU & 39.52 & 91.19 & $2.4\times10^{-11}$ \\
+Reflex $=1$ & APU vs GPU & 39.52 & 135.35 & $1.7\times10^{-10}$ \\
+Reflex $=1$ & CPU vs GPU & 91.19 & 135.35 & 0.124 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Las conclusiones de estas tablas son:
+
+\begin{itemize}
+\item \textbf{APU contra CPU}: la APU es significativamente m\'as r\'apida en los
+22 niveles de todos los factores analizados, con razones de $1{,}9\times$ a
+$4{,}5\times$.
+\item \textbf{APU contra GPU}: depende de la complejidad de la escena. Con 1000
+objetos la \textbf{GPU es m\'as r\'apida}; con 4000 no hay diferencia
+significativa; a partir de 16\,000 la APU domina y su ventaja crece de
+$2{,}1\times$ a $4{,}3\times$. Por combinaci\'on de efectos, la APU resulta
+superior en siete de las ocho, con empate en la combinaci\'on ``000'' (sin
+efectos activos).
+\item \textbf{CPU contra GPU}: mayoritariamente sin diferencia significativa al
+agregar por resoluci\'on o por efectos. Al desagregar por objetos, la GPU es
+superior en escenas peque\~nas y la CPU en las de 260\,000 objetos.
+\item Las tablas por factor siguen siendo optimistas para la APU, porque cada
+nivel agrega escenarios muy heterog\'eneos dominados por las escenas costosas.
+\end{itemize}
+
+%=============================================================================
+\section{Comparaci\'on escenario por escenario}
+%=============================================================================
+Para evitar el sesgo de agregaci\'on, se compar\'o la APU contra cada rival
+dentro de cada uno de los 120 escenarios (combinaci\'on de objetos, efectos y
+resoluci\'on), con cinco r\'eplicas por arquitectura, prueba $t$ de Welch y
+correcci\'on de Holm sobre las 240 comparaciones. La clasificaci\'on resultante
+es id\'entica si la prueba se realiza en escala transformada, logar\'itmica u
+original, lo que confirma su robustez.
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Resultado de la APU en los 120 escenarios por cantidad de objetos (Welch, Holm global)}
+\label{tab:escenarios}
+\begin{tabular}{llrrr}
+\toprule
+Comparaci\'on & Objetos & APU superior & Sin diferencia & APU inferior \\
+\midrule
+APU vs CPU & 1000 & 20 & 2 & 2 \\
+APU vs CPU & 4000 & 24 & 0 & 0 \\
+APU vs CPU & 16000 & 24 & 0 & 0 \\
+APU vs CPU & 65000 & 24 & 0 & 0 \\
+APU vs CPU & 260000 & 24 & 0 & 0 \\
+\midrule
+\textbf{APU vs CPU} & \textbf{Total} & \textbf{116} & \textbf{2} & \textbf{2} \\
+\midrule
+APU vs GPU & 1000 & 0 & 0 & 24 \\
+APU vs GPU & 4000 & 12 & 3 & 9 \\
+APU vs GPU & 16000 & 21 & 0 & 3 \\
+APU vs GPU & 65000 & 24 & 0 & 0 \\
+APU vs GPU & 260000 & 24 & 0 & 0 \\
+\midrule
+\textbf{APU vs GPU} & \textbf{Total} & \textbf{81} & \textbf{3} & \textbf{36} \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\begin{figure}[!t]
+\centering
+\includegraphics[width=\columnwidth]{img/fig_mapa_escenarios.pdf}
+\caption{Desempe\~no de la APU frente a CPU y GPU en los 120 escenarios. El
+s\'imbolo $+$ indica superioridad de la APU, $=$ ausencia de diferencia y $-$
+inferioridad. El color codifica $\log_2$ del \emph{speedup}.}
+\label{fig:mapa}
+\end{figure}
+
+La Tabla~\ref{tab:escenarios} y la Fig.~\ref{fig:mapa} muestran que las derrotas
+de la APU se concentran exclusivamente en escenas de baja complejidad: pierde en
+los 24 escenarios de 1000 objetos, en 9 de los 24 de 4000 objetos y en los 3 de
+16\,000 objetos sin efectos activos. En el peor caso
+(1000 objetos, sin efectos, $1280\times720$) la APU requiere $3{,}47$~s frente a
+$1{,}00$~s de la GPU, es decir, resulta $3{,}5$ veces m\'as lenta. Las 12
+derrotas por resoluci\'on se repiten de forma id\'entica en las tres
+resoluciones, lo que confirma que el factor determinante es la complejidad de la
+escena y no la resoluci\'on de salida.
+
+%=============================================================================
+\section{M\'etricas de desempe\~no propuestas}
+%=============================================================================
+Se proponen ocho m\'etricas calculadas sobre las medias por escenario
+(Tabla~\ref{tab:metricas}). El \emph{speedup} se promedia mediante media
+geom\'etrica, que es el estad\'istico apropiado para razones de desempe\~no.
+
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{M\'etricas de desempe\~no de la APU frente a CPU y GPU}
+\label{tab:metricas}
+\begin{tabular}{lrrr}
+\toprule
+M\'etrica & APU & CPU & GPU \\
+\midrule
+\emph{Speedup} geom. de la APU frente a $\cdots$ & -- & 2.428 & 1.586 \\
+Escenarios donde la APU gana (\%) & -- & 96.667 & 67.500 \\
+Escenarios donde la APU pierde (\%) & -- & 1.667 & 30.000 \\
+Peor caso del \emph{speedup} de la APU & -- & 0.893 & 0.287 \\
+\emph{Throughput} geom. (Mrayos/s) & 0.502 & 0.207 & 0.316 \\
+Exponente de escalamiento con objetos & 0.389 & 0.477 & 0.758 \\
+N\'ucleos de CPU ocupados (user+sys sobre real) & 7.550 & 11.859 & 0.995 \\
+CV mediano entre r\'eplicas (\%) & 1.087 & 0.210 & 0.321 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Interpretaci\'on:
+
+\begin{itemize}
+\item \textbf{\emph{Speedup} geom\'etrico}: $2{,}43\times$ frente a CPU
+(IC 95\,\%: $[2{,}26;\,2{,}61]$) y $1{,}59\times$ frente a GPU
+($[1{,}37;\,1{,}83]$).
+\item \textbf{Peor caso}: $0{,}29\times$ frente a GPU. Un promedio favorable no
+garantiza superioridad.
+\item \textbf{\emph{Throughput}}: normaliza por el trabajo efectivamente
+realizado (rayos trazados). La GPU alcanza el mayor valor en escenas de 1000
+objetos ($1{,}50$ contra $0{,}79$ de la APU), pero cae a $0{,}05$ con 260\,000
+objetos, frente a $0{,}21$ de la APU.
+\item \textbf{Exponente de escalamiento}: ajustando
+$\log t = a + b\log(\text{objetos})$, se obtiene $b=0{,}389$ para la APU,
+$0{,}477$ para la CPU y $0{,}758$ para la GPU. Al duplicar la cantidad de
+objetos, el tiempo se multiplica por $1{,}31$, $1{,}39$ y $1{,}69$
+respectivamente. Esta es la fortaleza principal de la propuesta.
+\item \textbf{Punto de equilibrio}: interpolando el cruce APU--GPU, la APU
+supera a la GPU a partir de aproximadamente 3500 objetos (mediana sobre las 24
+combinaciones de efectos y resoluci\'on). El umbral desciende a unos 1300
+objetos con los tres efectos activos y asciende a cerca de 25\,000 sin efectos.
+\item \textbf{Costo en CPU}: la APU mantiene ocupados $7{,}55$ n\'ucleos en
+promedio, frente a $0{,}995$ de la GPU. La ventaja en tiempo de pared se paga con
+un consumo de recursos siete veces mayor, aspecto no reportado en el experimento
+original.
+\item \textbf{Estabilidad}: la APU es la plataforma menos predecible, con un
+coeficiente de variaci\'on cinco veces superior al de la CPU.
+\end{itemize}
+
+%=============================================================================
+\section{Preguntas de an\'alisis}
+%=============================================================================
+
+\subsection{¿Es el tiempo de sintetizado la \'unica variable que debe verificarse?}
+No. Al menos tres verificaciones adicionales resultan indispensables. Primero,
+la \textbf{equivalencia de la salida}: el n\'umero de rayos trazados difiere
+entre arquitecturas en 14 de los 120 escenarios (la GPU reporta entre 2 y 10
+rayos m\'as que CPU y APU para la misma escena), de modo que las tres
+plataformas no producen exactamente la misma imagen y el experimento no incluye
+ninguna m\'etrica de calidad o correcci\'on visual. Segundo, el \textbf{consumo
+de recursos}: la APU ocupa $7{,}55$ n\'ucleos de CPU por imagen frente a
+$0{,}995$ de la GPU, diferencia determinante en un sistema con carga
+concurrente. Tercero, el \textbf{consumo energ\'etico}, que constituye el
+argumento natural a favor de una APU y no fue medido. A ello se suman la memoria
+utilizada y la variabilidad entre ejecuciones, relevante en aplicaciones con
+requisitos de tiempo real.
+
+\subsection{¿Cu\'antas repeticiones por escenario realiz\'o el cient\'ifico?}
+\textbf{Cinco repeticiones} por escenario y arquitectura, sin excepci\'on. El
+dise\~no es factorial completo y balanceado de
+$3\times5\times2^3\times3=360$ celdas, con un total de $N=1800$ observaciones
+(Tabla~\ref{tab:diseno}). Las 360 celdas est\'an presentes y ninguna contiene un
+n\'umero distinto de r\'eplicas.
+
+\subsection{¿Cu\'al es el comportamiento de la normalidad y la homocedasticidad?}
+Ambos supuestos se incumplen de forma severa en el modelo sin transformar
+(Tabla~\ref{tab:supuestos}). Los residuos no son normales (Shapiro-Wilk
+$W=0{,}235$, $p<10^{-16}$), con asimetr\'ia de $19{,}47$ y curtosis de exceso de
+$689{,}2$. Las varianzas no son homog\'eneas (Fligner-Killeen $p=1{,}0\times
+10^{-13}$; Levene por arquitectura $p<10^{-16}$), con una raz\'on entre varianza
+m\'axima y m\'inima de $F_{\max}\approx9{,}6\times10^{5}$. El patr\'on
+corresponde a una distribuci\'on fuertemente asim\'etrica a la derecha con
+varianza creciente con la media, caracter\'istica de los tiempos de ejecuci\'on.
+
+\subsection{¿Existe alguna transformaci\'on que permita cumplir los supuestos?}
+\textbf{No existe ninguna transformaci\'on de potencia que permita cumplirlos
+formalmente.} Box-Cox estima $\hat{\lambda}=0{,}58$ con IC 95\,\% de
+$[0{,}565;\,0{,}595]$, valor consistente con la relaci\'on media-varianza
+observada ($\lambda\approx0{,}68$); el logaritmo ($\lambda=0$) queda descartado
+por quedar fuera del intervalo. Se evaluaron seis valores de $\lambda$ con y sin
+la observaci\'on at\'ipica, y ninguna de las doce combinaciones supera
+simult\'aneamente los contrastes de Shapiro-Wilk, Levene y Fligner-Killeen. No
+obstante, la transformaci\'on seleccionada mejora la situaci\'on de manera
+sustancial: $W$ asciende de $0{,}235$ a $0{,}933$, la asimetr\'ia desciende de
+$19{,}47$ a $0{,}13$ y $F_{\max}$ se reduce en m\'as de dos \'ordenes de
+magnitud. El incumplimiento residual obedece a que la varianza no depende
+\'unicamente de la media (la APU presenta un CV cinco veces mayor que la CPU
+ante medias comparables) y a la elevada potencia de las pruebas con $n=1799$.
+Dado el balance del dise\~no, el tama\~no muestral y la coincidencia del
+an\'alisis de sensibilidad, las inferencias se consideran v\'alidas; aun as\'i,
+todas las comparaciones por pares se efectuaron con la prueba de Welch, que no
+asume varianzas iguales.
+
+\subsection{¿La propuesta es superior en todos los escenarios?}
+\textbf{No.} La evidencia estad\'istica (Tabla~\ref{tab:escenarios},
+Fig.~\ref{fig:mapa}) establece lo siguiente:
+
+\begin{itemize}
+\item \textbf{Frente a la CPU}, la APU es superior en 116 de 120 escenarios
+($96{,}7$\,\%), con \emph{speedup} medio geom\'etrico de $2{,}43\times$. Es
+inferior en 2 escenarios triviales (1000 objetos, $1280\times720$) y empata en
+otros 2.
+\item \textbf{Frente a la GPU}, la APU es superior en 81 de 120 escenarios
+($67{,}5$\,\%) e \textbf{inferior en 36} ($30{,}0$\,\%). Las derrotas se
+concentran en escenas de baja complejidad: la totalidad de los escenarios de
+1000 objetos, 9 de 24 de 4000 objetos y los 3 de 16\,000 objetos sin efectos
+activos.
+\item La ventaja de la APU \textbf{crece con la complejidad de la escena} (de
+$2{,}1\times$ con 16\,000 objetos a $4{,}3\times$ con 260\,000) y es
+pr\'acticamente independiente de la resoluci\'on.
+\end{itemize}
+
+El patr\'on es consistente con un costo fijo de inicializaci\'on en la GPU
+discreta (configuraci\'on del contexto y transferencias por el bus), que domina
+en escenas peque\~nas y se amortiza en las grandes; la APU, con memoria
+compartida, no incurre en ese costo pero presenta menor capacidad de c\'alculo
+bruto. Esta explicaci\'on es una hip\'otesis compatible con los datos y no puede
+verificarse con la informaci\'on disponible.
+
+%=============================================================================
+\section{Pensamiento cr\'itico sobre el experimento}
+%=============================================================================
+
+\subsection{¿Qu\'e se est\'a pasando por alto?}
+El dise\~no mide una \'unica variable de respuesta e ignora dimensiones
+decisivas para la comparaci\'on. No se verifica que las tres implementaciones
+produzcan la misma imagen, pese a que el conteo de rayos difiere en 14
+escenarios. No se reporta consumo energ\'etico, que es el argumento
+caracter\'istico a favor de una APU. No se contabiliza la ocupaci\'on de CPU, lo
+que oculta que la propuesta consume $7{,}55$ n\'ucleos frente a $0{,}995$ de la
+GPU. Tampoco se considera el uso de memoria ni la estabilidad entre ejecuciones.
+Adicionalmente, el tiempo \texttt{real} incluye carga de escena,
+inicializaci\'on del contexto y escritura del archivo de salida, componentes
+fijos que penalizan desproporcionadamente a la GPU en escenas peque\~nas, que es
+exactamente el r\'egimen donde la propuesta resulta inferior.
+
+\subsection{¿Es justa la comparaci\'on entre arquitecturas?}
+No puede afirmarse que lo sea. La descripci\'on del experimento indica \'unicamente que las
+plataformas son de ``rango de precio similar'', criterio que no implica
+capacidad computacional equivalente ni permite reproducir el experimento. No se
+documenta qu\'e implementaci\'on se ejecut\'o en CPU y en GPU: se desconoce si
+corresponden a versiones optimizadas del estado del arte o a implementaciones de
+referencia sin optimizar, lo cual es determinante dado que el autor del
+algoritmo propuesto es tambi\'en quien realiza la evaluaci\'on, con el
+consiguiente riesgo de sesgo de confirmaci\'on. La diferencia de formato decimal
+(coma en los 600 registros de la APU, punto en los 1200 restantes) sugiere
+adem\'as que las mediciones se obtuvieron en entornos o configuraciones
+regionales distintas, lo que debilita la premisa de condiciones controladas e
+id\'enticas.
+
+\subsection{¿Qu\'e informaci\'on falta respecto a lo que corre en CPU y GPU?}
+Falta esencialmente toda la informaci\'on necesaria para la reproducibilidad:
+modelo y especificaciones del hardware (n\'ucleos, frecuencias, memoria, ancho de
+banda, modelo de GPU), versiones de sistema operativo, compilador, banderas de
+optimizaci\'on y \emph{drivers}, n\'umero de hilos configurado, y versi\'on y
+origen de las implementaciones de referencia. Las relaciones
+\texttt{user/real} observadas aportan indicios indirectos: la CPU ocupa unos 12
+n\'ucleos y la APU unos 8, lo que sugiere configuraciones de paralelismo
+distintas que no se documentan. En la GPU, el $35$\,\% del tiempo transcurre en
+modo n\'ucleo del sistema operativo y un n\'ucleo de CPU permanece ocupado al
+$100$\,\%, lo que apunta a espera activa del \emph{driver} o a transferencias no
+optimizadas; sin informaci\'on sobre la implementaci\'on no es posible
+determinar si la GPU est\'a siendo subutilizada.
+
+\subsection{¿Por qu\'e otra raz\'on se rechazar\'ian estos resultados?}
+Por la validez cuestionable de las repeticiones. El coeficiente de variaci\'on
+mediano dentro de cada celda es de $0{,}21$\,\% en CPU, $0{,}32$\,\% en GPU y
+$1{,}09$\,\% en APU, valores an\'omalamente bajos que indican que las cinco
+r\'eplicas se ejecutaron de forma consecutiva bajo condiciones id\'enticas, sin
+reiniciar el sistema ni limpiar cach\'es. No constituyen r\'eplicas
+independientes sino pseudo-replicaci\'on, por lo que el error experimental est\'a
+subestimado y los estad\'isticos $F$ se encuentran inflados; de ah\'i que los 63
+t\'erminos del modelo, incluida la interacci\'on de sexto orden, resulten
+significativos con $p<10^{-16}$. La propia descripci\'on del experimento reconoce que el n\'umero de
+repeticiones no fue documentado. A ello se suma la presencia de una medici\'on
+de GPU $4{,}36$ veces superior a la mediana de su celda, compatible con un efecto
+de arranque en fr\'io: el protocolo no contempla corridas de calentamiento ni
+describe el procedimiento de aleatorizaci\'on, pese a declararlo. Finalmente, el
+error de medici\'on del instrumento es de $0{,}01$~s, magnitud comparable a la
+variabilidad real en las escenas m\'as r\'apidas.
+
+%=============================================================================
+\section{Conclusiones}
+%=============================================================================
+\begin{enumerate}
+\item El experimento corresponde a un dise\~no factorial completo y balanceado
+$3\times5\times2^3\times3$ con cinco repeticiones por celda. Los tres efectos
+visuales conforman un subdise\~no $2^3$ cuyos efectos principales e
+interacciones son todos significativos, con dominancia del \emph{anti-aliasing}
+($\eta^2=0{,}171$).
+
+\item Los supuestos de normalidad y homocedasticidad se incumplen y ninguna
+transformaci\'on de potencia los satisface formalmente. La transformaci\'on
+Box-Cox con $\lambda=0{,}58$ reduce la heterocedasticidad en m\'as de dos
+\'ordenes de magnitud y aproxima los residuos a la simetr\'ia, lo que, junto al
+balance del dise\~no y al uso de pruebas de Welch, sustenta la validez de las
+inferencias.
+
+\item El factor determinante del tiempo es la complejidad de la escena
+($\eta^2=0{,}416$), no la arquitectura ($0{,}059$). La interacci\'on
+arquitectura $\times$ objetos supera en magnitud al efecto principal de la
+arquitectura, por lo que las comparaciones marginales entre plataformas carecen
+de validez metodol\'ogica.
+
+\item La propuesta es consistentemente superior a la CPU ($2{,}43\times$ en el
+$96{,}7$\,\% de los escenarios), pero \textbf{no es superior en todos los
+escenarios frente a la GPU}: resulta significativamente inferior en el
+$30$\,\% de ellos, todos de baja complejidad geom\'etrica, llegando a ser
+$3{,}5$ veces m\'as lenta en el peor caso.
+
+\item La fortaleza real de la propuesta es su escalamiento (exponente de
+$0{,}389$ frente a $0{,}758$ de la GPU), que sit\'ua el punto de equilibrio en
+torno a los 3500 objetos. Sus costos son una ocupaci\'on de CPU siete veces
+mayor que la de la GPU y la mayor variabilidad entre ejecuciones.
+
+\item \textbf{Recomendaci\'on}: la afirmaci\'on de superioridad general no se
+sustenta con la evidencia disponible. El uso de la APU se justifica en escenas
+medianas y complejas, mientras que la GPU discreta sigue siendo preferible en
+escenas livianas. Antes de aceptar los resultados ser\'ia necesario documentar el
+hardware y las implementaciones de referencia, verificar la equivalencia de las
+im\'agenes generadas, incorporar mediciones de energ\'ia y recursos, y repetir el
+experimento con r\'eplicas genuinamente independientes.
+\end{enumerate}
+
+%=============================================================================
+\appendices
+\section{C\'odigo \textsf{R} utilizado}
+%=============================================================================
+Se reproducen los bloques esenciales del an\'alisis. El conjunto completo de
+celdas, las figuras y las tablas generadas se incluyen en este repositorio.
+
+\subsection{Lectura, parseo y codificaci\'on de factores}
+\begin{lstlisting}
+# --- Lectura y validacion de bloques de 5 lineas ---
+lineas <- trimws(readLines("datos/Datos_tarea_2.txt", encoding = "UTF-8"))
+lineas <- lineas[nzchar(lineas)]
+stopifnot(length(lineas) %% 5 == 0)
+
+bloques <- matrix(lineas, ncol = 5, byrow = TRUE,
+                  dimnames = list(NULL, c("header","real","user","sys","archivo")))
+
+# Validacion de formato: un desalineamiento debe producir error explicito
+patrones <- c(header  = "^(APU|CPU|GPU) image written, Rays: [0-9]+$",
+              real    = "^real [0-9]+[.,][0-9]+$",
+              user    = "^user [0-9]+[.,][0-9]+$",
+              sys     = "^sys [0-9]+[.,][0-9]+$",
+              archivo = "^[0-9]+_[0-9]+(APU|CPU|GPU)[01]{3}-[0-9]+x[0-9]+\\.sc$")
+for (col in names(patrones))
+  stopifnot(all(grepl(patrones[[col]], bloques[, col])))
+
+# La APU usa coma decimal y CPU/GPU usan punto: normalizar antes de convertir
+a_numero <- function(x) {
+  v <- as.numeric(sub(",", ".", sub("^[a-z]+ ", "", x), fixed = TRUE))
+  if (anyNA(v)) stop("Conversion numerica produjo NA")
+  v
+}
+
+# Nomenclatura: <id>_<objetos><arq><AA><Transp><Reflex>-<resolucion>.sc
+partes <- do.call(rbind, regmatches(bloques[, "archivo"], regexec(
+  "^([0-9]+)_([0-9]+)(APU|CPU|GPU)([01]{3})-([0-9]+x[0-9]+)\\.sc$",
+  bloques[, "archivo"])))
+
+datos_raw <- data.frame(
+  objetos    = as.integer(partes[, 3]),
+  arq        = partes[, 4],
+  efectos    = partes[, 5],
+  resolucion = partes[, 6],
+  rayos      = as.numeric(sub(".*Rays: ", "", bloques[, "header"])),
+  tiempo     = a_numero(bloques[, "real"]),
+  user       = a_numero(bloques[, "user"]),
+  sys        = a_numero(bloques[, "sys"]),
+  stringsAsFactors = FALSE)
+
+# --- Codificacion de factores: as.factor con niveles en orden explicito ---
+# Sin as.factor, aov() trata objetos como covariable lineal (1 gl en vez de 4)
+datos <- with(datos_raw, data.frame(
+  arquitectura = factor(arq, levels = c("APU","CPU","GPU")),
+  objetos      = factor(as.character(objetos),
+                        levels = c("1000","4000","16000","65000","260000")),
+  AA           = factor(substr(efectos, 1, 1), levels = c("0","1")),
+  Transp       = factor(substr(efectos, 2, 2), levels = c("0","1")),
+  Reflex       = factor(substr(efectos, 3, 3), levels = c("0","1")),
+  efectos      = factor(efectos),
+  resolucion   = factor(resolucion,
+                        levels = c("1280x720","1440x900","1920x1080")),
+  tiempo = tiempo, rayos = rayos, user = user, sys = sys))
+
+datos$escenario <- interaction(datos$objetos, datos$efectos, datos$resolucion,
+                               sep = "_", lex.order = TRUE, drop = TRUE)
+
+FACTORES <- c("arquitectura","objetos","AA","Transp","Reflex","resolucion")
+table(table(datos[FACTORES]))   # verifica 360 celdas con 5 repeticiones
+\end{lstlisting}
+
+\subsection{ANOVA, supuestos y transformaci\'on Box-Cox}
+\begin{lstlisting}
+library(car); library(MASS)
+
+formula_completa <- function(y)
+  as.formula(paste(y, "~", paste(FACTORES, collapse = " * ")))
+
+# --- Modelo sin transformar y diagnostico ---
+modelo_crudo <- aov(formula_completa("tiempo"), data = datos)
+grupos <- interaction(datos[FACTORES], drop = TRUE)
+
+shapiro.test(residuals(modelo_crudo))
+leveneTest(tiempo ~ grupos, data = datos, center = median)
+fligner.test(datos$tiempo, grupos)
+v <- tapply(datos$tiempo, grupos, var); max(v) / min(v[v > 0])   # F_max
+
+# --- Observacion atipica ---
+top <- order(-abs(rstandard(modelo_crudo)))[1]
+datos_an <- datos[-top, ]   # excluida del analisis principal
+
+# --- Box-Cox sobre el modelo completo ---
+bc <- boxcox(aov(formula_completa("tiempo"), data = datos_an),
+             lambda = seq(-1, 1.5, by = 0.005), plotit = FALSE)
+umbral <- max(bc$y) - qchisq(0.95, 1) / 2       # IC 95% de lambda
+LAMBDA <- round(bc$x[which.max(bc$y)], 2)       # 0.58
+c(LAMBDA, range(bc$x[bc$y >= umbral]))
+
+datos_an$y_trans <- (datos_an$tiempo^LAMBDA - 1) / LAMBDA
+
+# --- Modelo transformado y tamanos de efecto ---
+modelo_trans <- aov(formula_completa("y_trans"), data = datos_an)
+tab <- summary(modelo_trans)[[1]]
+tab$eta2 <- tab[["Sum Sq"]] / sum(tab[["Sum Sq"]])
+tab[order(-tab$eta2), ]
+\end{lstlisting}
+
+\subsection{Gr\'aficos de medias y bigotes}
+\begin{lstlisting}
+library(ggplot2); library(dplyr)
+PALETA <- c(APU = "#1b9e77", CPU = "#d95f02", GPU = "#7570b3")
+
+grafico_medias <- function(d, factor, log_y = FALSE) {
+  res <- d %>%
+    group_by(arquitectura, nivel = .data[[factor]]) %>%
+    summarise(n = n(), media = mean(tiempo), de = sd(tiempo), .groups = "drop") %>%
+    mutate(ee = de / sqrt(n),
+           li = media - qt(0.975, n - 1) * ee,
+           ls = media + qt(0.975, n - 1) * ee)
+  pd <- position_dodge(width = 0.45)
+  g <- ggplot(res, aes(nivel, media, colour = arquitectura, group = arquitectura)) +
+    geom_line(position = pd) +
+    geom_errorbar(aes(ymin = li, ymax = ls), width = 0.25, position = pd) +
+    geom_point(position = pd, size = 2.4) +
+    scale_colour_manual(values = PALETA) +
+    labs(x = factor, y = "Tiempo medio (s)") + theme_bw()
+  if (log_y) g + scale_y_log10() else g
+}
+
+grafico_medias(datos_an, "objetos", log_y = TRUE)
+grafico_medias(datos_an, "resolucion")
+grafico_medias(datos_an, "efectos")
+\end{lstlisting}
+
+\subsection{\emph{Pairwise t-tests} por factor}
+\begin{lstlisting}
+# Welch (pool.sd = FALSE) sobre la escala transformada; Holm por tabla
+comparar_por_factor <- function(d, factor) {
+  res <- do.call(rbind, lapply(levels(d[[factor]]), function(niv) {
+    s  <- d[d[[factor]] == niv, ]
+    pw <- pairwise.t.test(s$y_trans, s$arquitectura,
+                          p.adjust.method = "none", pool.sd = FALSE)
+    m  <- tapply(s$tiempo, s$arquitectura, mean)
+    do.call(rbind, lapply(list(c("APU","CPU"), c("APU","GPU"), c("CPU","GPU")),
+      function(p) data.frame(nivel = niv,
+                             comparacion = paste(p[1], "vs", p[2]),
+                             media_a = m[[p[1]]], media_b = m[[p[2]]],
+                             razon   = m[[p[2]]] / m[[p[1]]],
+                             p_crudo = pw$p.value[p[2], p[1]])))
+  }))
+  res$p_holm <- p.adjust(res$p_crudo, method = "holm")
+  res
+}
+
+for (f in c("objetos","resolucion","AA","Transp","Reflex","efectos"))
+  print(comparar_por_factor(datos_an, f))
+\end{lstlisting}
+
+\subsection{Comparaci\'on por escenario y m\'etricas}
+\begin{lstlisting}
+# --- 240 comparaciones (120 escenarios x 2 rivales), Holm global ---
+tabla_esc <- do.call(rbind, lapply(split(datos_an, datos_an$escenario, drop = TRUE),
+  function(s) {
+    apu <- s[s$arquitectura == "APU", ]
+    do.call(rbind, lapply(c("CPU","GPU"), function(r) {
+      riv <- s[s$arquitectura == r, ]
+      data.frame(escenario = s$escenario[1], objetos = s$objetos[1],
+                 comparacion = paste("APU vs", r),
+                 speedup   = mean(riv$tiempo) / mean(apu$tiempo),
+                 p_crudo   = t.test(apu$y_trans, riv$y_trans)$p.value,
+                 apu_menor = mean(apu$y_trans) < mean(riv$y_trans))
+    }))
+  }))
+tabla_esc$p_holm    <- p.adjust(tabla_esc$p_crudo, method = "holm")
+tabla_esc$resultado <- ifelse(tabla_esc$p_holm >= 0.05, "Sin diferencia",
+                       ifelse(tabla_esc$apu_menor, "APU superior", "APU inferior"))
+xtabs(~ objetos + resultado + comparacion, data = tabla_esc)
+
+# --- Metricas (media geometrica para razones de desempeno) ---
+media_geom <- function(x) exp(mean(log(x)))
+aggregate(speedup ~ comparacion, tabla_esc, media_geom)
+aggregate(speedup ~ comparacion, tabla_esc, min)
+
+esc <- aggregate(cbind(tiempo, rayos, cpu = user + sys) ~ escenario + objetos +
+                 efectos + resolucion + arquitectura, data = datos_an, FUN = mean)
+esc$obj_num  <- as.numeric(as.character(esc$objetos))
+esc$mrayos_s <- esc$rayos / esc$tiempo / 1e6
+
+for (a in levels(esc$arquitectura)) {      # throughput, nucleos y escalamiento
+  d <- subset(esc, arquitectura == a)
+  cat(a, media_geom(d$mrayos_s), media_geom(d$cpu / d$tiempo),
+      coef(lm(log(tiempo) ~ log(obj_num) + efectos + resolucion, d))[2], "\n")
+}
+\end{lstlisting}
+
+\end{document}

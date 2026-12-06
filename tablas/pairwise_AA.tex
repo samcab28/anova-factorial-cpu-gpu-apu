@@ -1,0 +1,18 @@
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Pairwise t-tests (Welch, Holm) entre arquitecturas por anti-aliasing}
+\label{tab:pairwise_AA}
+\begin{tabular}{llrrrll}
+\toprule
+Nivel & Comparación & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $\bar{t}_b/\bar{t}_a$ & $p_{Holm}$ & Conclusión \\
+\midrule
+0 & APU vs CPU & 11.65 & 25.79 & 2.213 & $1.2\times10^{-16}$ & APU más rápida \\
+0 & APU vs GPU & 11.65 & 32.02 & 2.748 & $5.0\times10^{-9}$ & APU más rápida \\
+0 & CPU vs GPU & 25.79 & 32.02 & 1.242 & 1.000 & Sin diferencia significativa \\
+1 & APU vs CPU & 44.42 & 127.25 & 2.864 & $<10^{-16}$ & APU más rápida \\
+1 & APU vs GPU & 44.42 & 157.24 & 3.539 & $5.2\times10^{-14}$ & APU más rápida \\
+1 & CPU vs GPU & 127.25 & 157.24 & 1.236 & 1.000 & Sin diferencia significativa \\
+\bottomrule
+\end{tabular}
+\end{table*}

@@ -1,0 +1,22 @@
+archivo | label | titulo
+diseno.tex | tab:diseno | Resumen del diseño experimental
+descriptivos.tex | tab:descriptivos | Tiempo de sintetizado (s) por arquitectura
+supuestos.tex | tab:supuestos | Pruebas de supuestos antes y después de la transformación
+boxcox.tex | tab:boxcox | Estimación de $\lambda$ por Box-Cox (IC 95\%)
+transformaciones.tex | tab:transformaciones | Supuestos bajo distintas transformaciones de potencia
+anova_principal.tex | tab:anova_principal | ANOVA del modelo transformado ($\lambda = 0.58$): términos con $\eta^2 \geq 0.005$
+anova_completa.tex | tab:anova_completa | ANOVA completa del modelo transformado (63 términos)
+subdiseno_2k.tex | tab:subdiseno_2k | Subdiseño factorial $2^3$ de efectos visuales
+sensibilidad.tex | tab:sensibilidad | Sensibilidad de los términos clave a la transformación y a la observación atípica
+atipicos.tex | tab:atipicos | Observaciones con mayor residuo estandarizado (modelo sin transformar)
+pairwise_objetos.tex | tab:pairwise_objetos | Pairwise t-tests (Welch, Holm) entre arquitecturas por cantidad de objetos
+pairwise_resolucion.tex | tab:pairwise_resolucion | Pairwise t-tests (Welch, Holm) entre arquitecturas por resolución
+pairwise_AA.tex | tab:pairwise_AA | Pairwise t-tests (Welch, Holm) entre arquitecturas por anti-aliasing
+pairwise_Transp.tex | tab:pairwise_Transp | Pairwise t-tests (Welch, Holm) entre arquitecturas por transparencias
+pairwise_Reflex.tex | tab:pairwise_Reflex | Pairwise t-tests (Welch, Holm) entre arquitecturas por reflexiones
+pairwise_efectos.tex | tab:pairwise_efectos | Pairwise t-tests (Welch, Holm) entre arquitecturas por combinación de efectos
+escenarios_por_objetos.tex | tab:escenarios_por_objetos | Resultado de la APU en los 120 escenarios por cantidad de objetos (Welch, Holm global)
+escenarios_no_superior.tex | tab:escenarios_no_superior | Escenarios donde la APU no es significativamente superior
+metricas.tex | tab:metricas | Métricas de desempeño de la APU frente a CPU y GPU
+escalamiento.tex | tab:escalamiento | Exponente de escalamiento del tiempo con la cantidad de objetos
+equilibrio.tex | tab:equilibrio | Cantidad de objetos a partir de la cual la APU supera a la GPU

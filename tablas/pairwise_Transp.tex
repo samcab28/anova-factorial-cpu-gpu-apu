@@ -1,0 +1,18 @@
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Pairwise t-tests (Welch, Holm) entre arquitecturas por transparencias}
+\label{tab:pairwise_Transp}
+\begin{tabular}{llrrrll}
+\toprule
+Nivel & Comparación & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $\bar{t}_b/\bar{t}_a$ & $p_{Holm}$ & Conclusión \\
+\midrule
+0 & APU vs CPU & 18.53 & 59.06 & 3.187 & $<10^{-16}$ & APU más rápida \\
+0 & APU vs GPU & 18.53 & 58.52 & 3.158 & $1.9\times10^{-9}$ & APU más rápida \\
+0 & CPU vs GPU & 59.06 & 58.52 & 0.991 & 0.222 & Sin diferencia significativa \\
+1 & APU vs CPU & 37.55 & 93.98 & 2.503 & $9.7\times10^{-14}$ & APU más rápida \\
+1 & APU vs GPU & 37.55 & 130.41 & 3.473 & $1.5\times10^{-10}$ & APU más rápida \\
+1 & CPU vs GPU & 93.98 & 130.41 & 1.388 & 0.341 & Sin diferencia significativa \\
+\bottomrule
+\end{tabular}
+\end{table*}

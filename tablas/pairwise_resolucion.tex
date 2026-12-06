@@ -1,0 +1,21 @@
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Pairwise t-tests (Welch, Holm) entre arquitecturas por resolución}
+\label{tab:pairwise_resolucion}
+\begin{tabular}{llrrrll}
+\toprule
+Nivel & Comparación & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $\bar{t}_b/\bar{t}_a$ & $p_{Holm}$ & Conclusión \\
+\midrule
+1280x720 & APU vs CPU & 22.68 & 59.28 & 2.613 & $1.1\times10^{-9}$ & APU más rápida \\
+1280x720 & APU vs GPU & 22.68 & 76.77 & 3.384 & $2.0\times10^{-6}$ & APU más rápida \\
+1280x720 & CPU vs GPU & 59.28 & 76.77 & 1.295 & 1.000 & Sin diferencia significativa \\
+1440x900 & APU vs CPU & 27.89 & 76.35 & 2.737 & $1.1\times10^{-10}$ & APU más rápida \\
+1440x900 & APU vs GPU & 27.89 & 95.06 & 3.408 & $1.8\times10^{-6}$ & APU más rápida \\
+1440x900 & CPU vs GPU & 76.35 & 95.06 & 1.245 & 1.000 & Sin diferencia significativa \\
+1920x1080 & APU vs CPU & 33.54 & 93.92 & 2.801 & $3.3\times10^{-11}$ & APU más rápida \\
+1920x1080 & APU vs GPU & 33.54 & 111.66 & 3.329 & $2.5\times10^{-6}$ & APU más rápida \\
+1920x1080 & CPU vs GPU & 93.92 & 111.66 & 1.189 & 1.000 & Sin diferencia significativa \\
+\bottomrule
+\end{tabular}
+\end{table*}

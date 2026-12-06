@@ -1,0 +1,36 @@
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Pairwise t-tests (Welch, Holm) entre arquitecturas por combinación de efectos}
+\label{tab:pairwise_efectos}
+\begin{tabular}{llrrrll}
+\toprule
+Nivel & Comparación & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $\bar{t}_b/\bar{t}_a$ & $p_{Holm}$ & Conclusión \\
+\midrule
+000 & APU vs CPU & 6.79 & 17.18 & 2.530 & $2.8\times10^{-6}$ & APU más rápida \\
+000 & APU vs GPU & 6.79 & 13.40 & 1.973 & 0.263 & Sin diferencia significativa \\
+000 & CPU vs GPU & 17.18 & 13.40 & 0.780 & 0.226 & Sin diferencia significativa \\
+001 & APU vs CPU & 10.37 & 22.76 & 2.195 & $1.8\times10^{-4}$ & APU más rápida \\
+001 & APU vs GPU & 10.37 & 26.47 & 2.553 & 0.010 & APU más rápida \\
+001 & CPU vs GPU & 22.76 & 26.47 & 1.163 & 1.000 & Sin diferencia significativa \\
+010 & APU vs CPU & 9.28 & 24.61 & 2.652 & $8.1\times10^{-7}$ & APU más rápida \\
+010 & APU vs GPU & 9.28 & 23.11 & 2.490 & 0.008 & APU más rápida \\
+010 & CPU vs GPU & 24.61 & 23.11 & 0.939 & 0.909 & Sin diferencia significativa \\
+011 & APU vs CPU & 20.17 & 38.61 & 1.914 & 0.005 & APU más rápida \\
+011 & APU vs GPU & 20.17 & 65.10 & 3.227 & $8.0\times10^{-4}$ & APU más rápida \\
+011 & CPU vs GPU & 38.61 & 65.10 & 1.686 & 0.539 & Sin diferencia significativa \\
+100 & APU vs CPU & 18.54 & 84.23 & 4.544 & $3.3\times10^{-12}$ & APU más rápida \\
+100 & APU vs GPU & 18.54 & 64.99 & 3.506 & $4.6\times10^{-4}$ & APU más rápida \\
+100 & CPU vs GPU & 84.23 & 64.99 & 0.772 & 0.188 & Sin diferencia significativa \\
+101 & APU vs CPU & 38.42 & 112.06 & 2.917 & $1.7\times10^{-7}$ & APU más rápida \\
+101 & APU vs GPU & 38.42 & 129.31 & 3.366 & $3.5\times10^{-4}$ & APU más rápida \\
+101 & CPU vs GPU & 112.06 & 129.31 & 1.154 & 1.000 & Sin diferencia significativa \\
+110 & APU vs CPU & 31.61 & 121.35 & 3.839 & $8.9\times10^{-11}$ & APU más rápida \\
+110 & APU vs GPU & 31.61 & 112.90 & 3.572 & $8.3\times10^{-5}$ & APU más rápida \\
+110 & CPU vs GPU & 121.35 & 112.90 & 0.930 & 0.909 & Sin diferencia significativa \\
+111 & APU vs CPU & 89.14 & 191.34 & 2.147 & $3.9\times10^{-4}$ & APU más rápida \\
+111 & APU vs GPU & 89.14 & 320.52 & 3.596 & $2.1\times10^{-4}$ & APU más rápida \\
+111 & CPU vs GPU & 191.34 & 320.52 & 1.675 & 0.539 & Sin diferencia significativa \\
+\bottomrule
+\end{tabular}
+\end{table*}

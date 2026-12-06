@@ -1,0 +1,27 @@
+\begin{table*}[!t]
+\centering
+\footnotesize
+\caption{Pairwise t-tests (Welch, Holm) entre arquitecturas por cantidad de objetos}
+\label{tab:pairwise_objetos}
+\begin{tabular}{llrrrll}
+\toprule
+Nivel & Comparación & $\bar{t}_a$ (s) & $\bar{t}_b$ (s) & $\bar{t}_b/\bar{t}_a$ & $p_{Holm}$ & Conclusión \\
+\midrule
+1000 & APU vs CPU & 5.64 & 13.13 & 2.326 & $7.8\times10^{-13}$ & APU más rápida \\
+1000 & APU vs GPU & 5.64 & 3.60 & 0.638 & $4.3\times10^{-13}$ & GPU más rápida \\
+1000 & CPU vs GPU & 13.13 & 3.60 & 0.274 & $<10^{-16}$ & GPU más rápida \\
+4000 & APU vs CPU & 9.38 & 25.14 & 2.680 & $8.5\times10^{-15}$ & APU más rápida \\
+4000 & APU vs GPU & 9.38 & 11.43 & 1.219 & 0.454 & Sin diferencia significativa \\
+4000 & CPU vs GPU & 25.14 & 11.43 & 0.455 & $4.7\times10^{-11}$ & GPU más rápida \\
+16000 & APU vs CPU & 18.43 & 50.33 & 2.731 & $1.5\times10^{-13}$ & APU más rápida \\
+16000 & APU vs GPU & 18.43 & 39.26 & 2.131 & $3.3\times10^{-6}$ & APU más rápida \\
+16000 & CPU vs GPU & 50.33 & 39.26 & 0.780 & 0.040 & GPU más rápida \\
+65000 & APU vs CPU & 32.88 & 88.87 & 2.703 & $2.7\times10^{-13}$ & APU más rápida \\
+65000 & APU vs GPU & 32.88 & 103.53 & 3.149 & $2.6\times10^{-11}$ & APU más rápida \\
+65000 & CPU vs GPU & 88.87 & 103.53 & 1.165 & 0.488 & Sin diferencia significativa \\
+260000 & APU vs CPU & 73.86 & 205.12 & 2.777 & $1.2\times10^{-14}$ & APU más rápida \\
+260000 & APU vs GPU & 73.86 & 314.10 & 4.253 & $<10^{-16}$ & APU más rápida \\
+260000 & CPU vs GPU & 205.12 & 314.10 & 1.531 & 0.010 & CPU más rápida \\
+\bottomrule
+\end{tabular}
+\end{table*}

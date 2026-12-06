@@ -1,0 +1,55 @@
+\begin{table*}[!t]
+\centering
+\scriptsize
+\caption{Escenarios donde la APU no es significativamente superior}
+\label{tab:escenarios_no_superior}
+\begin{tabular}{llrrrll}
+\toprule
+Comparación & Escenario & APU (s) & Rival (s) & Speedup & $p_{Holm}$ & Resultado \\
+\midrule
+APU vs CPU & 1000\_000\_1280x720 & 3.47 & 3.10 & 0.893 & $5.1\times10^{-5}$ & APU inferior \\
+APU vs CPU & 1000\_001\_1280x720 & 3.58 & 3.33 & 0.931 & 0.006 & APU inferior \\
+APU vs CPU & 1000\_010\_1280x720 & 3.74 & 3.69 & 0.986 & 0.205 & Sin diferencia \\
+APU vs CPU & 1000\_000\_1440x900 & 3.92 & 4.00 & 1.020 & 0.432 & Sin diferencia \\
+APU vs GPU & 1000\_000\_1280x720 & 3.47 & 1.00 & 0.287 & $3.9\times10^{-6}$ & APU inferior \\
+APU vs GPU & 1000\_000\_1440x900 & 3.92 & 1.15 & 0.292 & $3.0\times10^{-8}$ & APU inferior \\
+APU vs GPU & 1000\_000\_1920x1080 & 4.17 & 1.28 & 0.308 & $1.6\times10^{-7}$ & APU inferior \\
+APU vs GPU & 1000\_001\_1280x720 & 3.58 & 1.19 & 0.333 & $7.0\times10^{-8}$ & APU inferior \\
+APU vs GPU & 1000\_010\_1280x720 & 3.74 & 1.32 & 0.354 & $2.9\times10^{-6}$ & APU inferior \\
+APU vs GPU & 1000\_001\_1440x900 & 3.99 & 1.42 & 0.357 & $6.9\times10^{-9}$ & APU inferior \\
+APU vs GPU & 1000\_001\_1920x1080 & 4.24 & 1.52 & 0.358 & $8.2\times10^{-8}$ & APU inferior \\
+APU vs GPU & 1000\_010\_1440x900 & 4.09 & 1.50 & 0.368 & $8.4\times10^{-7}$ & APU inferior \\
+APU vs GPU & 1000\_010\_1920x1080 & 4.28 & 1.65 & 0.385 & $1.2\times10^{-8}$ & APU inferior \\
+APU vs GPU & 1000\_011\_1280x720 & 3.80 & 1.61 & 0.422 & $1.6\times10^{-6}$ & APU inferior \\
+APU vs GPU & 4000\_000\_1280x720 & 4.14 & 1.78 & 0.429 & $4.0\times10^{-6}$ & APU inferior \\
+APU vs GPU & 1000\_011\_1440x900 & 4.19 & 1.87 & 0.446 & $1.0\times10^{-9}$ & APU inferior \\
+APU vs GPU & 1000\_011\_1920x1080 & 4.50 & 2.04 & 0.453 & $5.1\times10^{-7}$ & APU inferior \\
+APU vs GPU & 4000\_000\_1440x900 & 4.51 & 2.24 & 0.496 & $4.9\times10^{-5}$ & APU inferior \\
+APU vs GPU & 4000\_000\_1920x1080 & 4.87 & 2.55 & 0.523 & $6.1\times10^{-6}$ & APU inferior \\
+APU vs GPU & 1000\_100\_1280x720 & 5.32 & 3.43 & 0.645 & $2.8\times10^{-5}$ & APU inferior \\
+APU vs GPU & 4000\_001\_1280x720 & 4.50 & 3.01 & 0.670 & $5.1\times10^{-7}$ & APU inferior \\
+APU vs GPU & 1000\_100\_1920x1080 & 6.72 & 4.65 & 0.692 & $3.4\times10^{-7}$ & APU inferior \\
+APU vs GPU & 1000\_100\_1440x900 & 6.01 & 4.17 & 0.694 & $7.3\times10^{-9}$ & APU inferior \\
+APU vs GPU & 4000\_010\_1280x720 & 4.62 & 3.23 & 0.699 & $5.4\times10^{-6}$ & APU inferior \\
+APU vs GPU & 1000\_101\_1280x720 & 6.53 & 4.60 & 0.704 & $6.6\times10^{-4}$ & APU inferior \\
+APU vs GPU & 4000\_010\_1440x900 & 5.36 & 3.78 & 0.706 & $4.8\times10^{-5}$ & APU inferior \\
+APU vs GPU & 1000\_101\_1920x1080 & 8.02 & 6.00 & 0.748 & $2.3\times10^{-9}$ & APU inferior \\
+APU vs GPU & 4000\_010\_1920x1080 & 5.69 & 4.26 & 0.749 & $1.4\times10^{-5}$ & APU inferior \\
+APU vs GPU & 1000\_110\_1280x720 & 6.74 & 5.17 & 0.767 & $5.8\times10^{-4}$ & APU inferior \\
+APU vs GPU & 4000\_001\_1440x900 & 4.98 & 3.83 & 0.769 & $3.5\times10^{-4}$ & APU inferior \\
+APU vs GPU & 16000\_000\_1280x720 & 4.69 & 3.61 & 0.771 & $6.8\times10^{-7}$ & APU inferior \\
+APU vs GPU & 1000\_101\_1440x900 & 7.12 & 5.53 & 0.777 & $4.0\times10^{-6}$ & APU inferior \\
+APU vs GPU & 4000\_001\_1920x1080 & 5.62 & 4.38 & 0.780 & $8.5\times10^{-5}$ & APU inferior \\
+APU vs GPU & 1000\_110\_1920x1080 & 7.95 & 6.53 & 0.822 & $6.5\times10^{-7}$ & APU inferior \\
+APU vs GPU & 1000\_110\_1440x900 & 7.31 & 6.04 & 0.826 & $1.1\times10^{-6}$ & APU inferior \\
+APU vs GPU & 1000\_111\_1920x1080 & 9.58 & 8.32 & 0.869 & $1.7\times10^{-5}$ & APU inferior \\
+APU vs GPU & 16000\_000\_1440x900 & 5.11 & 4.45 & 0.871 & 0.005 & APU inferior \\
+APU vs GPU & 1000\_111\_1440x900 & 8.60 & 7.68 & 0.893 & 0.002 & APU inferior \\
+APU vs GPU & 1000\_111\_1280x720 & 7.57 & 6.76 & 0.893 & 0.003 & APU inferior \\
+APU vs GPU & 16000\_000\_1920x1080 & 5.77 & 5.31 & 0.921 & 0.002 & APU inferior \\
+APU vs GPU & 4000\_011\_1280x720 & 5.44 & 5.55 & 1.019 & 0.432 & Sin diferencia \\
+APU vs GPU & 4000\_011\_1920x1080 & 7.35 & 7.51 & 1.022 & 0.087 & Sin diferencia \\
+APU vs GPU & 4000\_100\_1280x720 & 7.02 & 7.42 & 1.058 & 0.087 & Sin diferencia \\
+\bottomrule
+\end{tabular}
+\end{table*}
